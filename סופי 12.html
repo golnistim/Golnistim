@@ -1,0 +1,1185 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ניהול תשלומים וקופה - גולניסטים ברמה</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Heebo -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            heebo: ['Heebo', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#4f46e5',
+              600: '#4338ca',
+              700: '#3730a3',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Heebo', sans-serif;
+      background-color: #f4f6f9;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .hero-gradient {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 52%, #312e81 100%);
+    }
+    .safe-bottom {
+      padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in { animation: fadeIn 0.2s ease-out forwards; }
+    .animate-slide-up { animation: slideUp 0.25s ease-out forwards; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col pb-24 md:pb-10">
+
+  <!-- Top Sticky Header -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80 shadow-sm">
+    <div class="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-600 to-slate-900 text-white flex items-center justify-center shadow-md shadow-indigo-500/20 shrink-0">
+          <i data-lucide="wallet" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-extrabold text-slate-900 truncate leading-tight">ניהול תשלומים וקופה</h1>
+          <p class="text-[11px] sm:text-xs font-medium text-slate-500 truncate">גולניסטים ברמה • פאנל ניהול</p>
+        </div>
+      </div>
+
+      <!-- Desktop Navigation Tabs -->
+      <nav class="hidden md:flex items-center gap-1 bg-slate-100 p-1 rounded-2xl">
+        <button data-tab="dashboard" onclick="switchTab('dashboard')" class="nav-tab-desktop px-4 py-1.5 rounded-xl text-sm font-bold transition-all">ראשי</button>
+        <button data-tab="expenses" onclick="switchTab('expenses')" class="nav-tab-desktop px-4 py-1.5 rounded-xl text-sm font-bold transition-all">הוצאות</button>
+        <button data-tab="incomes" onclick="switchTab('incomes')" class="nav-tab-desktop px-4 py-1.5 rounded-xl text-sm font-bold transition-all">הכנסות</button>
+        <button data-tab="settings" onclick="switchTab('settings')" class="nav-tab-desktop px-4 py-1.5 rounded-xl text-sm font-bold transition-all">הגדרות וגיבוי</button>
+      </nav>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button onclick="exportAllToCSV()" class="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-bold transition-colors" title="ייצוא לאקסל">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+          <span>אקסל</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="max-w-5xl w-full mx-auto px-4 pt-5 flex-1 space-y-6">
+
+    <!-- ================= TAB 1: DASHBOARD (ראשי) ================= -->
+    <section id="tab-dashboard" class="tab-panel space-y-6 animate-fade-in">
+      <!-- Hero Balance Card -->
+      <div class="hero-gradient rounded-3xl p-5 sm:p-7 text-white shadow-xl shadow-slate-900/15 relative overflow-hidden">
+        <div class="absolute -top-14 -left-14 w-44 h-44 bg-indigo-500/20 rounded-full blur-2xl pointer-events-none"></div>
+        <div class="absolute -bottom-16 -right-10 w-48 h-48 bg-emerald-500/15 rounded-full blur-2xl pointer-events-none"></div>
+
+        <div class="relative z-10">
+          <div class="flex items-center gap-2 text-slate-300 text-sm font-medium mb-1">
+            <i data-lucide="landmark" class="w-4 h-4 text-emerald-400"></i>
+            <span>יתרה זמינה בקופה</span>
+          </div>
+          <div id="dash-balance" class="text-4xl sm:text-5xl font-black tracking-tight tabular-nums">₪0</div>
+
+          <!-- Totals Row -->
+          <div class="grid grid-cols-2 gap-3 mt-5 pt-5 border-t border-white/10">
+            <div class="bg-white/10 backdrop-blur-sm rounded-2xl p-3.5 border border-white/10">
+              <div class="flex items-center gap-1.5 text-emerald-300 text-xs font-medium mb-1">
+                <i data-lucide="trending-up" class="w-3.5 h-3.5"></i>
+                <span>סה"כ הכנסות</span>
+              </div>
+              <div id="dash-income" class="text-xl sm:text-2xl font-bold tabular-nums">₪0</div>
+            </div>
+            <div class="bg-white/10 backdrop-blur-sm rounded-2xl p-3.5 border border-white/10">
+              <div class="flex items-center gap-1.5 text-rose-300 text-xs font-medium mb-1">
+                <i data-lucide="trending-down" class="w-3.5 h-3.5"></i>
+                <span>סה"כ הוצאות</span>
+              </div>
+              <div id="dash-expense" class="text-xl sm:text-2xl font-bold tabular-nums">₪0</div>
+            </div>
+          </div>
+
+          <!-- Overall Utilization Bar -->
+          <div class="mt-4">
+            <div class="flex items-center justify-between text-xs text-slate-300 mb-1.5">
+              <span>ניצול תקציב כולל</span>
+              <span id="dash-pct-text" class="font-bold text-white">0%</span>
+            </div>
+            <div class="w-full h-2.5 bg-white/15 rounded-full overflow-hidden">
+              <div id="dash-progress-bar" class="h-full bg-gradient-to-l from-emerald-400 to-indigo-400 rounded-full transition-all duration-500" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Actions -->
+      <div class="grid grid-cols-3 gap-2.5 sm:gap-3">
+        <button onclick="openIncomeModal()" class="flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-2 py-3 px-2 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-bold text-xs sm:text-sm shadow-md shadow-emerald-600/20 transition-all">
+          <i data-lucide="plus-circle" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+          <span>+ הוסף הכנסה</span>
+        </button>
+        <button onclick="openExpenseModal()" class="flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-2 py-3 px-2 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white font-bold text-xs sm:text-sm shadow-md shadow-indigo-600/20 transition-all">
+          <i data-lucide="receipt" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+          <span>+ הוצאה חדשה</span>
+        </button>
+        <button onclick="openProjectModal()" class="flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-2 py-3 px-2 rounded-2xl bg-slate-800 hover:bg-slate-900 active:scale-[0.98] text-white font-bold text-xs sm:text-sm shadow-md shadow-slate-800/20 transition-all">
+          <i data-lucide="folder-plus" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+          <span>+ פרויקט חדש</span>
+        </button>
+      </div>
+
+      <!-- 6 Exact Sources Breakdown Grid -->
+      <div class="bg-white rounded-3xl p-4 sm:p-5 shadow-sm border border-slate-200/80">
+        <div class="flex items-center justify-between mb-3.5">
+          <h2 class="text-base font-extrabold text-slate-900 flex items-center gap-2">
+            <i data-lucide="layers" class="w-4 h-4 text-indigo-600"></i>
+            <span>יתרה לפי מקור כסף</span>
+          </h2>
+          <button onclick="clearDashSourceFilter()" id="dash-clear-filter-btn" class="hidden text-xs font-bold text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-lg">
+            הצג הכל
+          </button>
+        </div>
+        <div id="dash-sources-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
+          <!-- Populated via JS -->
+        </div>
+      </div>
+
+      <!-- Recent Activity (Filtered by selected source if clicked) -->
+      <div class="bg-white rounded-3xl p-4 sm:p-5 shadow-sm border border-slate-200/80">
+        <div class="flex items-center justify-between mb-3">
+          <h2 id="dash-history-title" class="text-base font-extrabold text-slate-900 flex items-center gap-2">
+            <i data-lucide="clock" class="w-4 h-4 text-slate-500"></i>
+            <span>תנועות אחרונות</span>
+          </h2>
+          <span id="dash-history-count" class="text-xs font-bold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">0 תנועות</span>
+        </div>
+        <div id="dash-history-list" class="space-y-2.5">
+          <!-- Populated via JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 2: EXPENSES & PROJECTS (הוצאות) ================= -->
+    <section id="tab-expenses" class="tab-panel hidden space-y-5 animate-fade-in">
+      <!-- Projects Header & Grid -->
+      <div class="space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-xl font-extrabold text-slate-900">פרויקטים ותיקי הוצאות</h2>
+            <p class="text-xs text-slate-500 mt-0.5">לחץ על פרויקט כדי לסנן את ההוצאות שלו</p>
+          </div>
+          <button onclick="openProjectModal()" class="flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs sm:text-sm shadow-sm transition-all">
+            <i data-lucide="folder-plus" class="w-4 h-4"></i>
+            <span>פרויקט חדש</span>
+          </button>
+        </div>
+        <div id="projects-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <!-- Populated via JS -->
+        </div>
+      </div>
+
+      <!-- Expenses List Header & Filters -->
+      <div class="bg-white rounded-3xl p-4 sm:p-5 shadow-sm border border-slate-200/80 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 class="text-lg font-extrabold text-slate-900">רשימת הוצאות</h3>
+            <p id="expenses-summary-line" class="text-xs font-medium text-slate-500 mt-0.5">0 הוצאות • סה"כ ₪0</p>
+          </div>
+          <button onclick="openExpenseModal()" class="flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-md shadow-indigo-600/20 transition-all">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>הוספת הוצאה ידנית</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div class="relative">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2"></i>
+            <input id="exp-filter-text" type="text" oninput="renderExpensesTab()" placeholder="חיפוש הוצאה, מי הוציא, אישר..." class="w-full pr-10 pl-3 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+          </div>
+          <select id="exp-filter-project" onchange="renderExpensesTab()" class="px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
+            <!-- Populated via JS -->
+          </select>
+          <select id="exp-filter-source" onchange="renderExpensesTab()" class="px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
+            <!-- Populated via JS -->
+          </select>
+        </div>
+
+        <div id="expenses-list" class="space-y-3">
+          <!-- Populated via JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 3: INCOMES (הכנסות) ================= -->
+    <section id="tab-incomes" class="tab-panel hidden space-y-5 animate-fade-in">
+      <div class="bg-white rounded-3xl p-4 sm:p-5 shadow-sm border border-slate-200/80 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-extrabold text-slate-900">היסטוריית הכנסות</h2>
+            <p id="incomes-summary-line" class="text-xs font-medium text-slate-500 mt-0.5">0 הפקדות • סה"כ ₪0</p>
+          </div>
+          <button onclick="openIncomeModal()" class="flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md shadow-emerald-600/20 transition-all">
+            <i data-lucide="plus-circle" class="w-4 h-4"></i>
+            <span>הוסף הכנסה</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div class="relative">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2"></i>
+            <input id="inc-filter-text" type="text" oninput="renderIncomesTab()" placeholder="חיפוש לפי משלם או הערה..." class="w-full pr-10 pl-3 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500" />
+          </div>
+          <select id="inc-filter-source" onchange="renderIncomesTab()" class="px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500">
+            <!-- Populated via JS -->
+          </select>
+        </div>
+
+        <div id="incomes-list" class="space-y-2.5">
+          <!-- Populated via JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 4: SETTINGS & BACKUP (הגדרות וגיבוי) ================= -->
+    <section id="tab-settings" class="tab-panel hidden space-y-5 animate-fade-in">
+      <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-slate-200/80 space-y-4">
+        <div>
+          <h2 class="text-xl font-extrabold text-slate-900">הגדרות, ייצוא וגיבוי נתונים</h2>
+          <p class="text-xs text-slate-500 mt-1">
+            כל הנתונים נשמרים אוטומטית בדפדפן של המכשיר שלך (LocalStorage). מומלץ להוריד גיבוי מעת לעת.
+          </p>
+        </div>
+
+        <div class="space-y-3 pt-2">
+          <button onclick="exportAllToCSV()" class="w-full flex items-center justify-between px-4 py-3.5 rounded-2xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-sm transition-colors">
+            <span class="flex items-center gap-2.5">
+              <i data-lucide="file-spreadsheet" class="w-5 h-5 text-emerald-600"></i>
+              <span>ייצוא הכנסות והוצאות לאקסל (CSV)</span>
+            </span>
+            <i data-lucide="chevron-left" class="w-4 h-4"></i>
+          </button>
+
+          <button onclick="exportJSONBackup()" class="w-full flex items-center justify-between px-4 py-3.5 rounded-2xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 font-bold text-sm transition-colors">
+            <span class="flex items-center gap-2.5">
+              <i data-lucide="download" class="w-5 h-5 text-indigo-600"></i>
+              <span>הורדת קובץ גיבוי מלא (JSON)</span>
+            </span>
+            <i data-lucide="chevron-left" class="w-4 h-4"></i>
+          </button>
+
+          <label class="w-full flex items-center justify-between px-4 py-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm transition-colors cursor-pointer">
+            <span class="flex items-center gap-2.5">
+              <i data-lucide="upload" class="w-5 h-5 text-slate-600"></i>
+              <span>שחזור נתונים מקובץ גיבוי (JSON)</span>
+            </span>
+            <i data-lucide="chevron-left" class="w-4 h-4"></i>
+            <input type="file" accept=".json" onchange="importJSONBackup(event)" class="hidden" />
+          </label>
+        </div>
+
+        <div class="pt-4 border-t border-slate-100">
+          <h3 class="text-sm font-bold text-slate-700 mb-2">6 מקורות הכסף המוגדרים במערכת:</h3>
+          <div id="settings-sources-badges" class="flex flex-wrap gap-2"></div>
+        </div>
+
+        <div class="pt-4 border-t border-slate-100">
+          <button onclick="resetAllData()" class="w-full flex items-center justify-center gap-2 px-4 py-3.5 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-sm transition-colors">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+            <span>איפוס מערכת ומחיקת כל הנתונים</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 pt-2 safe-bottom shadow-[0_-4px_20px_rgba(0,0,0,0.06)]">
+    <div class="grid grid-cols-4 gap-1 max-w-md mx-auto">
+      <button data-tab="dashboard" onclick="switchTab('dashboard')" class="nav-tab-mobile flex flex-col items-center gap-0.5 py-1.5 rounded-2xl transition-colors">
+        <i data-lucide="home" class="w-5 h-5"></i>
+        <span class="text-[11px] font-bold">ראשי</span>
+      </button>
+      <button data-tab="expenses" onclick="switchTab('expenses')" class="nav-tab-mobile flex flex-col items-center gap-0.5 py-1.5 rounded-2xl transition-colors">
+        <i data-lucide="receipt" class="w-5 h-5"></i>
+        <span class="text-[11px] font-bold">הוצאות</span>
+      </button>
+      <button data-tab="incomes" onclick="switchTab('incomes')" class="nav-tab-mobile flex flex-col items-center gap-0.5 py-1.5 rounded-2xl transition-colors">
+        <i data-lucide="trending-up" class="w-5 h-5"></i>
+        <span class="text-[11px] font-bold">הכנסות</span>
+      </button>
+      <button data-tab="settings" onclick="switchTab('settings')" class="nav-tab-mobile flex flex-col items-center gap-0.5 py-1.5 rounded-2xl transition-colors">
+        <i data-lucide="settings" class="w-5 h-5"></i>
+        <span class="text-[11px] font-bold">הגדרות</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ================= MODALS ================= -->
+
+  <!-- Add Income Modal -->
+  <div id="modal-income" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-slate-900/60 backdrop-blur-xs p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 shadow-2xl animate-slide-up max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+            <i data-lucide="plus-circle" class="w-5 h-5"></i>
+          </div>
+          <h3 class="text-lg font-extrabold text-slate-900">הוספת הכנסה לקופה</h3>
+        </div>
+        <button onclick="closeModal('modal-income')" class="p-2 rounded-xl hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="form-income" onsubmit="submitIncomeForm(event)" class="space-y-3.5">
+        <div>
+          <label class="block text-sm font-bold text-slate-700 mb-1">סכום (₪) *</label>
+          <input type="number" step="0.01" min="0.01" id="inc-amount" required placeholder="לדוגמה: 2500" class="w-full px-4 py-3 rounded-2xl border border-slate-200 text-lg font-bold text-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500" />
+        </div>
+        <div>
+          <label class="block text-sm font-bold text-slate-700 mb-1">מקור הכסף *</label>
+          <select id="inc-source" required class="w-full px-4 py-3 rounded-2xl border border-slate-200 bg-white text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500"></select>
+        </div>
+        <div>
+          <label class="block text-sm font-bold text-slate-700 mb-1">ממי / הערה</label>
+          <input type="text" id="inc-note" placeholder="לדוגמה: תרומה / גביית חברים / יתרת פתיחה" class="w-full px-4 py-3 rounded-2xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500" />
+        </div>
+        <div>
+          <label class="block text-sm font-bold text-slate-700 mb-1">תאריך *</label>
+          <input type="date" id="inc-date" required class="w-full px-4 py-3 rounded-2xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500" />
+        </div>
+        <button type="submit" class="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-lg shadow-emerald-600/20 transition-all">
+          שמור הכנסה
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add / Edit Expense Modal -->
+  <div id="modal-expense" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-slate-900/60 backdrop-blur-xs p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 shadow-2xl animate-slide-up max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center">
+            <i data-lucide="receipt" class="w-5 h-5"></i>
+          </div>
+          <h3 id="modal-expense-title" class="text-lg font-extrabold text-slate-900">הוספת הוצאה ידנית</h3>
+        </div>
+        <button onclick="closeModal('modal-expense')" class="p-2 rounded-xl hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="form-expense" onsubmit="submitExpenseForm(event)" class="space-y-3.5">
+        <input type="hidden" id="exp-edit-id" />
+        <div>
+          <label class="block text-sm font-bold text-slate-700 mb-1">פרויקט *</label>
+          <select id="exp-project" required class="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-white text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"></select>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-sm font-bold text-slate-700 mb-1">שם ההוצאה *</label>
+            <input type="text" id="exp-name" required placeholder="לדוגמה: אוטובוס לאילת" class="w-full px-4 py-2.5 rounded-2xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-sm font-bold text-slate-700 mb-1">סכום (₪) *</label>
+            <input type="number" step="0.01" min="0.01" id="exp-amount" required placeholder="לדוגמה: 1500" class="w-full px-4 py-2.5 rounded-2xl border border-slate-200 text-sm font-bold text-rose-600 focus:outline-none focus:ring-2 focus:ring-rose-500/30 focus:border-rose-500" />
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-sm font-bold text-slate-700 mb-1">מי הוציא? *</label>
+            <input type="text" id="exp-by" required placeholder="שם המבצע" class="w-full px-4 py-2.5 rounded-2xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-sm font-bold text-slate-700 mb-1">דרך איפה יצא? *</label>
+            <select id="exp-source" required class="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-white text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"></select>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-sm font-bold text-slate-700 mb-1">באישור של *</label>
+            <input type="text" id="exp-approved" required placeholder="שם המאשר" class="w-full px-4 py-2.5 rounded-2xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-sm font-bold text-slate-700 mb-1">תאריך *</label>
+            <input type="date" id="exp-date" required class="w-full px-4 py-2.5 rounded-2xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-sm font-bold text-slate-700 mb-1">הערות</label>
+          <textarea id="exp-notes" rows="2" placeholder="מספר קבלה, פירוט נוסף..." class="w-full px-4 py-2.5 rounded-2xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 resize-none"></textarea>
+        </div>
+        <button type="submit" class="w-full py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-lg shadow-indigo-600/20 transition-all">
+          שמור הוצאה
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add Project Modal -->
+  <div id="modal-project" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-slate-900/60 backdrop-blur-xs p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 shadow-2xl animate-slide-up">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-slate-100 text-slate-800 flex items-center justify-center">
+            <i data-lucide="folder-plus" class="w-5 h-5"></i>
+          </div>
+          <h3 class="text-lg font-extrabold text-slate-900">פתיחת פרויקט חדש</h3>
+        </div>
+        <button onclick="closeModal('modal-project')" class="p-2 rounded-xl hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="form-project" onsubmit="submitProjectForm(event)" class="space-y-3.5">
+        <div>
+          <label class="block text-sm font-bold text-slate-700 mb-1">שם הפרויקט *</label>
+          <input type="text" id="proj-name" required placeholder="לדוגמה: מחנה אילת" class="w-full px-4 py-3 rounded-2xl border border-slate-200 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-sm font-bold text-slate-700 mb-1">תקציב יעד (אופציונלי, ₪)</label>
+          <input type="number" step="1" min="0" id="proj-budget" placeholder="לדוגמה: 15000" class="w-full px-4 py-3 rounded-2xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-sm font-bold text-slate-700 mb-1">תיאור קצר</label>
+          <input type="text" id="proj-desc" placeholder="לדוגמה: הסעות, אוכל ולינה" class="w-full px-4 py-3 rounded-2xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+        </div>
+        <button type="submit" class="w-full py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm shadow-lg transition-all">
+          צור פרויקט
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Custom Confirm Modal -->
+  <div id="modal-confirm" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="bg-white w-full max-w-sm rounded-3xl p-6 shadow-2xl animate-slide-up text-center">
+      <div class="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-3">
+        <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+      </div>
+      <h3 id="confirm-title" class="text-lg font-extrabold text-slate-900 mb-1">האם אתה בטוח?</h3>
+      <p id="confirm-message" class="text-sm text-slate-500 mb-5">פעולה זו אינה ניתנת לביטול.</p>
+      <div class="flex gap-2.5">
+        <button onclick="closeModal('modal-confirm')" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">ביטול</button>
+        <button id="confirm-action-btn" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm">כן, מחק</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed top-20 left-1/2 -translate-x-1/2 z-[70] flex flex-col gap-2 w-[90%] max-w-sm pointer-events-none"></div>
+
+  <script>
+    // ===== EXACT 6 SOURCES (used everywhere) =====
+    const SOURCES = [
+      'העברה בנקאית',
+      'ביט',
+      'פייבוקס',
+      'מזומן',
+      'קרן דוביק',
+      'בצדקה תכונני'
+    ];
+
+    const SOURCE_ICONS = {
+      'העברה בנקאית': 'landmark',
+      'ביט': 'smartphone',
+      'פייבוקס': 'box',
+      'מזומן': 'banknote',
+      'קרן דוביק': 'heart-handshake',
+      'בצדקה תכונני': 'hand-heart'
+    };
+
+    const STORAGE_KEY = 'golanistim_payments_v2';
+
+    const DEFAULT_DATA = {
+      incomes: [
+        {
+          id: 'inc_seed_1',
+          amount: 15000,
+          source: 'העברה בנקאית',
+          note: 'יתרת פתיחה לדוגמה',
+          date: new Date().toISOString().split('T')[0]
+        }
+      ],
+      projects: [
+        {
+          id: 'proj_eilat',
+          name: 'מחנה אילת',
+          budget: 15000,
+          description: 'הסעות, אוכל, לינה ופעילויות למחנה'
+        }
+      ],
+      expenses: [
+        {
+          id: 'exp_seed_1',
+          projectId: 'proj_eilat',
+          name: 'מקדמה לאוטובוס',
+          amount: 1800,
+          by: 'יוסי כהן',
+          source: 'העברה בנקאית',
+          approvedBy: 'דני מנהל',
+          date: new Date().toISOString().split('T')[0],
+          notes: 'חשבונית מס 4021'
+        }
+      ]
+    };
+
+    let appData = loadData();
+    let activeTab = 'dashboard';
+    let dashSourceFilter = '';
+
+    // ===== Helpers =====
+    function generateId(prefix) {
+      return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    function formatCurrency(val) {
+      const n = Number(val) || 0;
+      return (n < 0 ? '-' : '') + '₪' + Math.abs(n).toLocaleString('he-IL', { maximumFractionDigits: 2 });
+    }
+
+    function formatDateIL(dateStr) {
+      if (!dateStr) return '';
+      const p = dateStr.split('-');
+      return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : dateStr;
+    }
+
+    function esc(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[m]);
+    }
+
+    function todayISO() {
+      return new Date().toISOString().split('T')[0];
+    }
+
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.incomes) && Array.isArray(parsed.projects) && Array.isArray(parsed.expenses)) {
+            return parsed;
+          }
+        }
+      } catch (e) {
+        console.error('Failed to load localStorage:', e);
+      }
+      return JSON.parse(JSON.stringify(DEFAULT_DATA));
+    }
+
+    function saveData() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+      } catch (e) {
+        showToast('שגיאה בשמירת הנתונים', 'error');
+      }
+    }
+
+    function showToast(msg, type = 'success') {
+      const c = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const cls = type === 'error' ? 'bg-rose-600' : 'bg-slate-900';
+      el.className = `${cls} text-white px-4 py-3 rounded-2xl shadow-xl flex items-center gap-2.5 text-sm font-bold animate-slide-up pointer-events-auto`;
+      el.innerHTML = `<i data-lucide="${type === 'error' ? 'alert-circle' : 'check-circle-2'}" class="w-4 h-4 shrink-0 ${type === 'error' ? 'text-white' : 'text-emerald-400'}"></i><span>${esc(msg)}</span>`;
+      c.appendChild(el);
+      lucide.createIcons();
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s';
+        setTimeout(() => el.remove(), 250);
+      }, 2400);
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    function showConfirm(title, message, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      document.getElementById('confirm-action-btn').onclick = () => {
+        closeModal('modal-confirm');
+        onConfirm();
+      };
+      openModal('modal-confirm');
+    }
+
+    // ===== Populate Source Dropdowns =====
+    function populateSourceSelects() {
+      const opts = SOURCES.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+      const allOpts = `<option value="">כל המקורות</option>` + opts;
+
+      document.getElementById('inc-source').innerHTML = opts;
+      document.getElementById('exp-source').innerHTML = opts;
+      document.getElementById('exp-filter-source').innerHTML = allOpts;
+      document.getElementById('inc-filter-source').innerHTML = allOpts;
+
+      document.getElementById('settings-sources-badges').innerHTML = SOURCES.map(s =>
+        `<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">
+          <i data-lucide="${SOURCE_ICONS[s] || 'wallet'}" class="w-3.5 h-3.5 text-indigo-600"></i>${esc(s)}
+        </span>`
+      ).join('');
+    }
+
+    // ===== Tab Navigation =====
+    function switchTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`tab-${tab}`).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-tab-desktop').forEach(btn => {
+        const isActive = btn.dataset.tab === tab;
+        btn.className = `nav-tab-desktop px-4 py-1.5 rounded-xl text-sm font-bold transition-all ${
+          isActive ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+        }`;
+      });
+
+      document.querySelectorAll('.nav-tab-mobile').forEach(btn => {
+        const isActive = btn.dataset.tab === tab;
+        btn.className = `nav-tab-mobile flex flex-col items-center gap-0.5 py-1.5 rounded-2xl transition-colors ${
+          isActive ? 'bg-indigo-50 text-indigo-700' : 'text-slate-500'
+        }`;
+      });
+
+      renderAll();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderAll() {
+      renderDashboard();
+      renderExpensesTab();
+      renderIncomesTab();
+      lucide.createIcons();
+    }
+
+    // ===== Render Dashboard =====
+    function renderDashboard() {
+      const totalInc = appData.incomes.reduce((s, x) => s + Number(x.amount || 0), 0);
+      const totalExp = appData.expenses.reduce((s, x) => s + Number(x.amount || 0), 0);
+      const bal = totalInc - totalExp;
+
+      const balEl = document.getElementById('dash-balance');
+      balEl.textContent = formatCurrency(bal);
+      balEl.className = `text-4xl sm:text-5xl font-black tracking-tight tabular-nums ${bal < 0 ? 'text-rose-400' : 'text-white'}`;
+
+      document.getElementById('dash-income').textContent = formatCurrency(totalInc);
+      document.getElementById('dash-expense').textContent = formatCurrency(totalExp);
+
+      const pct = totalInc > 0 ? Math.min(100, Math.round((totalExp / totalInc) * 100)) : 0;
+      document.getElementById('dash-pct-text').textContent = `${pct}%`;
+      const bar = document.getElementById('dash-progress-bar');
+      bar.style.width = `${pct}%`;
+      bar.className = `h-full rounded-full transition-all duration-500 ${
+        pct > 90 ? 'bg-rose-500' : 'bg-gradient-to-l from-emerald-400 to-indigo-400'
+      }`;
+
+      // 6 Sources Breakdown Grid (balance per source = incomes - expenses for that source)
+      const grid = document.getElementById('dash-sources-grid');
+      grid.innerHTML = SOURCES.map(src => {
+        const inc = appData.incomes.filter(i => i.source === src).reduce((s, x) => s + Number(x.amount || 0), 0);
+        const exp = appData.expenses.filter(e => e.source === src).reduce((s, x) => s + Number(x.amount || 0), 0);
+        const srcBal = inc - exp;
+        const selected = dashSourceFilter === src;
+
+        return `
+          <button onclick="toggleDashSourceFilter('${esc(src)}')" class="text-right p-3.5 rounded-2xl border transition-all active:scale-[0.98] ${
+            selected
+              ? 'bg-indigo-600 text-white border-indigo-600 shadow-md shadow-indigo-500/20'
+              : 'bg-slate-50 hover:bg-slate-100 border-slate-200/70 text-slate-900'
+          }">
+            <div class="flex items-center justify-between gap-1 mb-1.5">
+              <span class="text-xs font-bold ${selected ? 'text-indigo-100' : 'text-slate-600'} truncate">${esc(src)}</span>
+              <i data-lucide="${SOURCE_ICONS[src] || 'wallet'}" class="w-4 h-4 shrink-0 ${selected ? 'text-white' : 'text-indigo-500'}"></i>
+            </div>
+            <div class="text-base sm:text-lg font-black tabular-nums ${srcBal < 0 ? (selected ? 'text-rose-200' : 'text-rose-600') : ''}">
+              ${formatCurrency(srcBal)}
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      document.getElementById('dash-clear-filter-btn').classList.toggle('hidden', !dashSourceFilter);
+      document.getElementById('dash-history-title').innerHTML = dashSourceFilter
+        ? `<i data-lucide="filter" class="w-4 h-4 text-indigo-600"></i><span>תנועות: ${esc(dashSourceFilter)}</span>`
+        : `<i data-lucide="clock" class="w-4 h-4 text-slate-500"></i><span>תנועות אחרונות</span>`;
+
+      // Combined history
+      const combined = [
+        ...appData.incomes.map(i => ({
+          type: 'income',
+          date: i.date,
+          title: i.note || 'הכנסה לקופה',
+          subtitle: i.source,
+          amount: Number(i.amount || 0),
+          source: i.source
+        })),
+        ...appData.expenses.map(e => {
+          const proj = appData.projects.find(p => p.id === e.projectId);
+          return {
+            type: 'expense',
+            date: e.date,
+            title: e.name,
+            subtitle: `${proj ? proj.name : 'כללי'} • ${e.source} • ${e.by}`,
+            amount: Number(e.amount || 0),
+            source: e.source
+          };
+        })
+      ]
+        .filter(item => !dashSourceFilter || item.source === dashSourceFilter)
+        .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+      document.getElementById('dash-history-count').textContent = `${combined.length} תנועות`;
+      const listEl = document.getElementById('dash-history-list');
+
+      if (combined.length === 0) {
+        listEl.innerHTML = `<p class="text-sm text-slate-400 text-center py-6">אין תנועות להצגה${dashSourceFilter ? ` עבור "${esc(dashSourceFilter)}"` : ''}.</p>`;
+      } else {
+        listEl.innerHTML = combined.slice(0, 12).map(item => `
+          <div class="flex items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-100">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                item.type === 'income' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-600'
+              }">
+                <i data-lucide="${item.type === 'income' ? 'arrow-down-left' : 'arrow-up-right'}" class="w-4 h-4"></i>
+              </div>
+              <div class="min-w-0">
+                <div class="font-bold text-slate-800 text-sm truncate">${esc(item.title)}</div>
+                <div class="text-xs text-slate-500 truncate">${esc(item.subtitle)} • ${formatDateIL(item.date)}</div>
+              </div>
+            </div>
+            <div class="font-black text-sm tabular-nums shrink-0 ${item.type === 'income' ? 'text-emerald-600' : 'text-rose-600'}">
+              ${item.type === 'income' ? '+' : '-'}${formatCurrency(item.amount)}
+            </div>
+          </div>
+        `).join('');
+      }
+    }
+
+    function toggleDashSourceFilter(src) {
+      dashSourceFilter = dashSourceFilter === src ? '' : src;
+      renderDashboard();
+      lucide.createIcons();
+    }
+
+    function clearDashSourceFilter() {
+      dashSourceFilter = '';
+      renderDashboard();
+      lucide.createIcons();
+    }
+
+    // ===== Render Expenses & Projects Tab =====
+    function renderExpensesTab() {
+      // Populate project filter
+      const projFilterEl = document.getElementById('exp-filter-project');
+      const currentProjFilter = projFilterEl.value;
+      projFilterEl.innerHTML = `<option value="">כל הפרויקטים</option><option value="general">כללי (ללא פרויקט)</option>` +
+        appData.projects.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+      projFilterEl.value = currentProjFilter;
+
+      // Render Projects Grid
+      const grid = document.getElementById('projects-grid');
+      if (appData.projects.length === 0) {
+        grid.innerHTML = `<div class="col-span-full bg-white rounded-3xl p-6 text-center border border-dashed border-slate-300 text-sm text-slate-500">אין פרויקטים עדיין. לחץ על "פרויקט חדש" כדי לפתוח תיק הוצאות.</div>`;
+      } else {
+        grid.innerHTML = appData.projects.map(p => {
+          const pExps = appData.expenses.filter(e => e.projectId === p.id);
+          const spent = pExps.reduce((s, e) => s + Number(e.amount || 0), 0);
+          const hasBudget = p.budget && Number(p.budget) > 0;
+          const pct = hasBudget ? Math.min(100, Math.round((spent / Number(p.budget)) * 100)) : 0;
+          const isFiltered = projFilterEl.value === p.id;
+
+          return `
+            <div onclick="filterExpensesByProject('${esc(p.id)}')" class="bg-white rounded-3xl p-4 shadow-sm border transition-all cursor-pointer ${
+              isFiltered ? 'border-indigo-500 ring-2 ring-indigo-500/20' : 'border-slate-200/80 hover:border-indigo-300'
+            }">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2">
+                    <span class="font-extrabold text-slate-900 text-base truncate">${esc(p.name)}</span>
+                    <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-bold">${pExps.length} הוצאות</span>
+                  </div>
+                  ${p.description ? `<p class="text-xs text-slate-500 mt-0.5 truncate">${esc(p.description)}</p>` : ''}
+                </div>
+                <button onclick="event.stopPropagation(); deleteProject('${esc(p.id)}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50" title="מחק פרויקט">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+              <div class="mt-3 flex items-end justify-between">
+                <span class="text-xs font-medium text-slate-500">${hasBudget ? `תקציב: ${formatCurrency(p.budget)}` : 'ללא תקציב יעד'}</span>
+                <span class="text-lg font-black text-rose-600 tabular-nums">${formatCurrency(spent)}</span>
+              </div>
+              ${hasBudget ? `
+                <div class="mt-2">
+                  <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                    <div class="h-full rounded-full ${pct > 90 ? 'bg-rose-500' : 'bg-indigo-600'}" style="width: ${pct}%"></div>
+                  </div>
+                  <div class="text-[11px] font-semibold text-slate-500 mt-1 text-left">${pct}% נוצל</div>
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Filter Expenses
+      const textQ = (document.getElementById('exp-filter-text').value || '').trim().toLowerCase();
+      const srcQ = document.getElementById('exp-filter-source').value;
+      const projQ = projFilterEl.value;
+
+      const filtered = appData.expenses
+        .filter(e => !projQ || e.projectId === projQ)
+        .filter(e => !srcQ || e.source === srcQ)
+        .filter(e => !textQ ||
+          (e.name || '').toLowerCase().includes(textQ) ||
+          (e.by || '').toLowerCase().includes(textQ) ||
+          (e.approvedBy || '').toLowerCase().includes(textQ) ||
+          (e.notes || '').toLowerCase().includes(textQ)
+        )
+        .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+      const sumFiltered = filtered.reduce((s, e) => s + Number(e.amount || 0), 0);
+      document.getElementById('expenses-summary-line').textContent = `${filtered.length} הוצאות • סה"כ ${formatCurrency(sumFiltered)}`;
+
+      const listEl = document.getElementById('expenses-list');
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<p class="text-sm text-slate-400 text-center py-8">אין הוצאות התואמות לסינון.</p>`;
+      } else {
+        listEl.innerHTML = filtered.map(e => {
+          const proj = appData.projects.find(p => p.id === e.projectId);
+          return `
+            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/70">
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <h4 class="font-extrabold text-slate-900 text-sm sm:text-base">${esc(e.name)}</h4>
+                    <span class="px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 text-[11px] font-bold">${esc(proj ? proj.name : 'כללי')}</span>
+                    <span class="px-2 py-0.5 rounded-lg bg-white border border-slate-200 text-slate-600 text-[11px] font-bold">${esc(e.source)}</span>
+                  </div>
+                  <div class="text-xs text-slate-500 mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
+                    <span>הוציא: <strong class="text-slate-700">${esc(e.by)}</strong></span>
+                    <span>באישור: <strong class="text-slate-700">${esc(e.approvedBy)}</strong></span>
+                    <span>${formatDateIL(e.date)}</span>
+                  </div>
+                  ${e.notes ? `<p class="text-xs text-slate-500 mt-1.5 bg-white px-2.5 py-1.5 rounded-xl border border-slate-100">${esc(e.notes)}</p>` : ''}
+                </div>
+                <div class="flex flex-col items-end shrink-0">
+                  <span class="text-lg font-black text-rose-600 tabular-nums">${formatCurrency(e.amount)}</span>
+                  <div class="flex items-center gap-1 mt-1.5">
+                    <button onclick="openExpenseModal('${esc(e.id)}')" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50" title="ערוך">
+                      <i data-lucide="pencil" class="w-4 h-4"></i>
+                    </button>
+                    <button onclick="deleteExpense('${esc(e.id)}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50" title="מחק">
+                      <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+      lucide.createIcons();
+    }
+
+    function filterExpensesByProject(projectId) {
+      const el = document.getElementById('exp-filter-project');
+      el.value = el.value === projectId ? '' : projectId;
+      renderExpensesTab();
+    }
+
+    // ===== Render Incomes Tab =====
+    function renderIncomesTab() {
+      const textQ = (document.getElementById('inc-filter-text').value || '').trim().toLowerCase();
+      const srcQ = document.getElementById('inc-filter-source').value;
+
+      const filtered = appData.incomes
+        .filter(i => !srcQ || i.source === srcQ)
+        .filter(i => !textQ || (i.note || '').toLowerCase().includes(textQ) || (i.source || '').toLowerCase().includes(textQ))
+        .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+      const sumInc = filtered.reduce((s, i) => s + Number(i.amount || 0), 0);
+      document.getElementById('incomes-summary-line').textContent = `${filtered.length} הפקדות • סה"כ ${formatCurrency(sumInc)}`;
+
+      const listEl = document.getElementById('incomes-list');
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<p class="text-sm text-slate-400 text-center py-8">אין הכנסות להצגה.</p>`;
+      } else {
+        listEl.innerHTML = filtered.map(i => `
+          <div class="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200/70">
+            <div class="min-w-0">
+              <div class="font-bold text-slate-900 text-sm truncate">${esc(i.note || 'הכנסה לקופה')}</div>
+              <div class="text-xs text-slate-500 mt-0.5 flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 font-bold text-[11px]">${esc(i.source)}</span>
+                <span>${formatDateIL(i.date)}</span>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="font-black text-emerald-600 text-base tabular-nums">+${formatCurrency(i.amount)}</span>
+              <button onclick="deleteIncome('${esc(i.id)}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50" title="מחק">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+        `).join('');
+      }
+      lucide.createIcons();
+    }
+
+    // ===== Actions: Income =====
+    function openIncomeModal() {
+      document.getElementById('form-income').reset();
+      document.getElementById('inc-date').value = todayISO();
+      openModal('modal-income');
+    }
+
+    function submitIncomeForm(e) {
+      e.preventDefault();
+      const amount = parseFloat(document.getElementById('inc-amount').value);
+      const source = document.getElementById('inc-source').value;
+      const note = document.getElementById('inc-note').value.trim();
+      const date = document.getElementById('inc-date').value || todayISO();
+
+      if (!amount || amount <= 0) return;
+      appData.incomes.push({ id: generateId('inc'), amount, source, note, date });
+      saveData();
+      closeModal('modal-income');
+      renderAll();
+      showToast(`הכנסה בסך ${formatCurrency(amount)} נוספה בהצלחה`);
+    }
+
+    function deleteIncome(id) {
+      showConfirm('מחיקת הכנסה', 'האם למחוק את ההכנסה הזו מהקופה?', () => {
+        appData.incomes = appData.incomes.filter(i => i.id !== id);
+        saveData();
+        renderAll();
+        showToast('ההכנסה נמחקה');
+      });
+    }
+
+    // ===== Actions: Project =====
+    function openProjectModal() {
+      document.getElementById('form-project').reset();
+      openModal('modal-project');
+    }
+
+    function submitProjectForm(e) {
+      e.preventDefault();
+      const name = document.getElementById('proj-name').value.trim();
+      const budgetVal = document.getElementById('proj-budget').value;
+      const budget = budgetVal ? parseFloat(budgetVal) : null;
+      const description = document.getElementById('proj-desc').value.trim();
+      if (!name) return;
+
+      appData.projects.push({ id: generateId('proj'), name, budget, description });
+      saveData();
+      closeModal('modal-project');
+      renderAll();
+      showToast(`הפרויקט "${name}" נוסף בהצלחה`);
+    }
+
+    function deleteProject(id) {
+      const p = appData.projects.find(x => x.id === id);
+      if (!p) return;
+      showConfirm('מחיקת פרויקט', `האם למחוק את "${p.name}"? ההוצאות שלו יעברו ל"כללי".`, () => {
+        appData.projects = appData.projects.filter(x => x.id !== id);
+        appData.expenses = appData.expenses.map(e => e.projectId === id ? { ...e, projectId: 'general' } : e);
+        saveData();
+        document.getElementById('exp-filter-project').value = '';
+        renderAll();
+        showToast('הפרויקט נמחק');
+      });
+    }
+
+    // ===== Actions: Expense =====
+    function openExpenseModal(editId = null) {
+      document.getElementById('form-expense').reset();
+      const projSelect = document.getElementById('exp-project');
+      projSelect.innerHTML = appData.projects.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('') +
+        `<option value="general">כללי (ללא פרויקט)</option>`;
+
+      if (editId) {
+        const exp = appData.expenses.find(e => e.id === editId);
+        if (!exp) return;
+        document.getElementById('modal-expense-title').textContent = 'עריכת הוצאה';
+        document.getElementById('exp-edit-id').value = exp.id;
+        projSelect.value = exp.projectId || 'general';
+        document.getElementById('exp-name').value = exp.name || '';
+        document.getElementById('exp-amount').value = exp.amount || '';
+        document.getElementById('exp-by').value = exp.by || '';
+        document.getElementById('exp-source').value = SOURCES.includes(exp.source) ? exp.source : SOURCES[0];
+        document.getElementById('exp-approved').value = exp.approvedBy || '';
+        document.getElementById('exp-date').value = exp.date || todayISO();
+        document.getElementById('exp-notes').value = exp.notes || '';
+      } else {
+        document.getElementById('modal-expense-title').textContent = 'הוספת הוצאה ידנית';
+        document.getElementById('exp-edit-id').value = '';
+        document.getElementById('exp-date').value = todayISO();
+      }
+      openModal('modal-expense');
+    }
+
+    function submitExpenseForm(e) {
+      e.preventDefault();
+      const editId = document.getElementById('exp-edit-id').value;
+      const projectId = document.getElementById('exp-project').value;
+      const name = document.getElementById('exp-name').value.trim();
+      const amount = parseFloat(document.getElementById('exp-amount').value);
+      const by = document.getElementById('exp-by').value.trim();
+      const source = document.getElementById('exp-source').value;
+      const approvedBy = document.getElementById('exp-approved').value.trim();
+      const date = document.getElementById('exp-date').value || todayISO();
+      const notes = document.getElementById('exp-notes').value.trim();
+
+      if (!name || !amount || amount <= 0) return;
+
+      if (editId) {
+        const idx = appData.expenses.findIndex(x => x.id === editId);
+        if (idx > -1) {
+          appData.expenses[idx] = { id: editId, projectId, name, amount, by, source, approvedBy, date, notes };
+          showToast('ההוצאה עודכנה');
+        }
+      } else {
+        appData.expenses.push({ id: generateId('exp'), projectId, name, amount, by, source, approvedBy, date, notes });
+        showToast(`הוצאה בסך ${formatCurrency(amount)} נוספה בהצלחה`);
+      }
+
+      saveData();
+      closeModal('modal-expense');
+      renderAll();
+    }
+
+    function deleteExpense(id) {
+      showConfirm('מחיקת הוצאה', 'האם אתה בטוח שברצונך למחוק הוצאה זו?', () => {
+        appData.expenses = appData.expenses.filter(e => e.id !== id);
+        saveData();
+        renderAll();
+        showToast('ההוצאה נמחקה');
+      });
+    }
+
+    // ===== Export / Backup / Reset =====
+    function exportAllToCSV() {
+      const headers = ['סוג', 'תאריך', 'פרויקט', 'תיאור', 'סכום (₪)', 'מקור כסף', 'מי הוציא', 'באישור של', 'הערות'];
+      const rows = [];
+
+      appData.incomes.forEach(i => {
+        rows.push(['הכנסה', formatDateIL(i.date), '', i.note || 'הכנסה לקופה', i.amount, i.source, '', '', '']);
+      });
+
+      appData.expenses.forEach(e => {
+        const proj = appData.projects.find(p => p.id === e.projectId);
+        rows.push(['הוצאה', formatDateIL(e.date), proj ? proj.name : 'כללי', e.name, -Math.abs(e.amount), e.source, e.by, e.approvedBy, (e.notes || '').replace(/[\r\n]+/g, ' ')]);
+      });
+
+      if (rows.length === 0) {
+        showToast('אין נתונים לייצוא', 'error');
+        return;
+      }
+
+      const csv = '\uFEFF' + [headers, ...rows]
+        .map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))
+        .join('\n');
+
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `דוח_קופה_ותשלומים_${todayISO()}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('קובץ האקסל (CSV) ירד בהצלחה');
+    }
+
+    function exportJSONBackup() {
+      const blob = new Blob([JSON.stringify(appData, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `backup_golanistim_${todayISO()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('קובץ הגיבוי (JSON) ירד בהצלחה');
+    }
+
+    function importJSONBackup(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (parsed && Array.isArray(parsed.incomes) && Array.isArray(parsed.projects) && Array.isArray(parsed.expenses)) {
+            appData = parsed;
+            saveData();
+            renderAll();
+            showToast('הנתונים שוחזרו מהגיבוי בהצלחה');
+          } else {
+            showToast('קובץ גיבוי לא תקין', 'error');
+          }
+        } catch (err) {
+          showToast('שגיאה בקריאת הקובץ', 'error');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function resetAllData() {
+      showConfirm('איפוס כל הנתונים', 'פעולה זו תמחק את כל ההכנסות, הפרויקטים וההוצאות.', () => {
+        appData = { incomes: [], projects: [], expenses: [] };
+        saveData();
+        dashSourceFilter = '';
+        renderAll();
+        showToast('כל הנתונים אופסו');
+      });
+    }
+
+    // ===== Init =====
+    window.addEventListener('DOMContentLoaded', () => {
+      populateSourceSelects();
+      switchTab('dashboard');
+    });
+  </script>
+</body>
+</html>
