@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ניהול הוצאות ותרומות | גולניסטים ברמה</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Tesseract.js for in-browser Receipt OCR -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <!-- Firebase compat SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: #f4f6f9;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .glass-card {
+      background: #ffffff;
+      border-radius: 16px;
+      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+    }
+  </style>
+</head>
+<body class="text-slate-800 pb-20">
+
+  <!-- Passcode Lock Overlay -->
+  <div id="lockScreen" class="fixed inset-0 z-50 bg-slate-900/95 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl p-6 w-full max-w-xs text-center shadow-2xl">
+      <div class="w-14 h-14 bg-blue-100 text-blue-700 rounded-full flex items-center justify-center mx-auto mb-3 text-2xl">
+        🔒
+      </div>
+      <h1 class="text-xl font-bold text-slate-900 mb-1">ניהול הוצאות ותרומות</h1>
+      <p class="text-sm text-slate-500 mb-5">הזן קוד גישה כדי להמשיך</p>
+      <input
+        id="passcodeInput"
+        type="password"
+        inputmode="numeric"
+        maxlength="6"
+        placeholder="••••"
+        class="w-full text-center text-2xl tracking-[0.4em] border-2 border-slate-200 rounded-xl py-3 mb-3 focus:outline-none focus:border-blue-600"
+      />
+      <p id="passcodeError" class="text-xs text-red-600 mb-3 hidden">קוד שגוי, נסה שוב</p>
+      <button
+        onclick="unlockApp()"
+        class="w-full bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white font-semibold py-3 rounded-xl transition"
+      >
+        כניסה
+      </button>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 px-4 py-3 flex items-center justify-between">
+    <div>
+      <h1 class="text-lg font-bold text-slate-900">גולניסטים ברמה</h1>
+      <div class="flex items-center gap-2 text-xs text-slate-500">
+        <span id="syncDot" class="inline-block w-2 h-2 rounded-full bg-amber-400"></span>
+        <span id="syncText">מתחבר...</span>
+      </div>
+    </div>
+    <div class="flex items-center gap-2">
+      <button
+        onclick="exportCSV()"
+        class="text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-2 rounded-lg active:scale-95 transition"
+      >
+        ייצוא לאקסל
+      </button>
+      <button
+        onclick="lockApp()"
+        class="text-xs font-semibold bg-slate-100 text-slate-600 px-2.5 py-2 rounded-lg"
+        title="נעל מסך"
+      >
+        נעל
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-lg mx-auto px-4 pt-4 space-y-4">
+
+    <!-- Summary Cards -->
+    <section class="grid grid-cols-3 gap-2.5">
+      <div class="glass-card p-3 text-center">
+        <div class="text-[11px] text-slate-500 font-medium">שולם מהקופה</div>
+        <div id="sumOutOfPocket" class="text-base font-bold text-slate-900 mt-0.5">₪0</div>
+      </div>
+      <div class="glass-card p-3 text-center border border-emerald-100 bg-emerald-50/40">
+        <div class="text-[11px] text-emerald-700 font-medium">שווי תרומות</div>
+        <div id="sumDonations" class="text-base font-bold text-emerald-700 mt-0.5">₪0</div>
+      </div>
+      <div class="glass-card p-3 text-center">
+        <div class="text-[11px] text-slate-500 font-medium">סה״כ פעילות</div>
+        <div id="sumTotalValue" class="text-base font-bold text-blue-700 mt-0.5">₪0</div>
+      </div>
+    </section>
+
+    <!-- Add Expense Form + Receipt OCR -->
+    <section class="glass-card p-4">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-base font-bold text-slate-900">הוספת הוצאה חדשה</h2>
+        <span class="text-[11px] bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full font-medium">סריקה חכמה</span>
+      </div>
+
+      <!-- Receipt OCR Button -->
+      <div class="mb-4 p-3 rounded-xl border-2 border-dashed border-blue-200 bg-blue-50/50 text-center">
+        <input
+          id="receiptInput"
+          type="file"
+          accept="image/*"
+          capture="environment"
+          class="hidden"
+          onchange="handleReceiptUpload(event)"
+        />
+        <button
+          type="button"
+          onclick="document.getElementById('receiptInput').click()"
+          class="w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white font-semibold py-2.5 px-4 rounded-xl text-sm transition"
+        >
+          <span>📷</span>
+          <span>סרוק / צלם קבלה (מילוי אוטומטי)</span>
+        </button>
+
+        <!-- OCR Status / Progress -->
+        <div id="ocrStatusBox" class="hidden mt-3 text-right">
+          <div class="flex items-center justify-between text-xs text-blue-800 mb-1">
+            <span id="ocrStatusText">מנתח קבלה...</span>
+            <span id="ocrPercent">0%</span>
+          </div>
+          <div class="w-full bg-blue-100 rounded-full h-2 overflow-hidden">
+            <div id="ocrProgressBar" class="bg-blue-600 h-2 rounded-full transition-all duration-200" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- Thumbnail Preview -->
+        <div id="receiptPreviewBox" class="hidden mt-3 flex items-center gap-3 text-right bg-white p-2 rounded-lg border border-slate-200">
+          <img id="receiptPreviewImg" src="" alt="תצוגה מקדימה" class="w-12 h-12 object-cover rounded-md border" />
+          <div class="flex-1 min-w-0">
+            <div id="ocrResultSummary" class="text-xs font-medium text-emerald-700 truncate">הקבלה נסרקה בהצלחה</div>
+            <div class="text-[11px] text-slate-500">אנא ודא פרטים וסמן אישור, קונה ויום</div>
+          </div>
+          <button type="button" onclick="clearReceipt()" class="text-xs text-red-500 font-semibold px-2 py-1">הסר</button>
+        </div>
+      </div>
+
+      <form id="expenseForm" onsubmit="saveExpense(event)" class="space-y-3">
+        <!-- Quick Required Fields after Scan -->
+        <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2.5">
+          <div class="text-xs font-bold text-amber-800">סמן בקצרה (חובה):</div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div>
+              <label class="block text-[11px] font-medium text-slate-700 mb-1">מי אישר?</label>
+              <select id="approvedBy" required class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-sm bg-white focus:outline-none focus:border-blue-600">
+                <option value="">בחר מאשר...</option>
+                <option value="בעז">בעז</option>
+                <option value="הנהלה">הנהלה</option>
+                <option value="גזבר">גזבר</option>
+                <option value="אחר">אחר</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-medium text-slate-700 mb-1">שם הקונה</label>
+              <input
+                id="buyerName"
+                type="text"
+                required
+                placeholder="מי שילם / קנה?"
+                class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-sm bg-white focus:outline-none focus:border-blue-600"
+              />
+            </div>
+            <div>
+              <label class="block text-[11px] font-medium text-slate-700 mb-1">לאיזה יום זה?</label>
+              <select id="eventDay" required class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-sm bg-white focus:outline-none focus:border-blue-600">
+                <option value="">בחר יום...</option>
+                <option value="הכנות">הכנות</option>
+                <option value="יום 1">יום 1</option>
+                <option value="יום 2">יום 2</option>
+                <option value="יום 3">יום 3</option>
+                <option value="יום 4">יום 4</option>
+                <option value="יום 5">יום 5</option>
+                <option value="כללי">כללי</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Auto-filled from OCR -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="col-span-2">
+            <label class="block text-xs font-medium text-slate-600 mb-1">תיאור / שם העסק</label>
+            <input
+              id="titleInput"
+              type="text"
+              required
+              placeholder="למשל: סופרמרקט, דלק, ציוד..."
+              class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-600"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">תאריך</label>
+            <input
+              id="dateInput"
+              type="date"
+              required
+              class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-600"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">סכום ששולם מהקופה (₪)</label>
+            <input
+              id="amountInput"
+              type="number"
+              step="0.01"
+              min="0"
+              required
+              placeholder="0.00"
+              class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-600"
+            />
+          </div>
+        </div>
+
+        <!-- Donation Toggle & Fields -->
+        <div class="border border-emerald-200 bg-emerald-50/40 rounded-xl p-3 space-y-2.5">
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input id="isDonationToggle" type="checkbox" onchange="toggleDonationFields()" class="w-4 h-4 accent-emerald-600 rounded" />
+            <span class="text-xs font-semibold text-emerald-800">כולל תרומה (מלאה או חלקית)</span>
+          </label>
+          <div id="donationFields" class="hidden grid grid-cols-2 gap-2.5 pt-1">
+            <div>
+              <label class="block text-[11px] font-medium text-emerald-800 mb-1">שווי תרומה (₪)</label>
+              <input
+                id="donationValueInput"
+                type="number"
+                step="0.01"
+                min="0"
+                placeholder="0.00"
+                class="w-full border border-emerald-300 rounded-lg px-2.5 py-1.5 text-sm bg-white focus:outline-none focus:border-emerald-600"
+              />
+            </div>
+            <div>
+              <label class="block text-[11px] font-medium text-emerald-800 mb-1">שם התורם / ספונסר</label>
+              <input
+                id="donorNameInput"
+                type="text"
+                placeholder="שם התורם"
+                class="w-full border border-emerald-300 rounded-lg px-2.5 py-1.5 text-sm bg-white focus:outline-none focus:border-emerald-600"
+              />
+            </div>
+          </div>
+        </div>
+
+        <!-- Notes / Raw OCR Text -->
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">הערות (כולל טקסט שנסרק מהקבלה)</label>
+          <textarea
+            id="notesInput"
+            rows="2"
+            placeholder="פרטים נוספים..."
+            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-blue-600"
+          ></textarea>
+        </div>
+
+        <button
+          type="submit"
+          class="w-full bg-slate-900 hover:bg-slate-800 active:scale-[0.98] text-white font-semibold py-3 rounded-xl text-sm transition"
+        >
+          שמור הוצאה
+        </button>
+      </form>
+    </section>
+
+    <!-- Filter & Expense List -->
+    <section class="glass-card p-4">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-base font-bold text-slate-900">היסטוריית הוצאות</h2>
+        <select
+          id="dayFilter"
+          onchange="renderExpenses()"
+          class="text-xs border border-slate-200 rounded-lg px-2 py-1.5 bg-slate-50"
+        >
+          <option value="all">כל הימים</option>
+          <option value="הכנות">הכנות</option>
+          <option value="יום 1">יום 1</option>
+          <option value="יום 2">יום 2</option>
+          <option value="יום 3">יום 3</option>
+          <option value="יום 4">יום 4</option>
+          <option value="יום 5">יום 5</option>
+          <option value="כללי">כללי</option>
+        </select>
+      </div>
+      <div id="expensesList" class="space-y-2.5">
+        <p class="text-center text-sm text-slate-400 py-6">טוען נתונים...</p>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // Passcodes (client-side as configured)
+    const VALID_PASSCODES = ["6762", "1423"];
+
+    // Firebase configuration for golanistim-96d65
+    const firebaseConfig = {
+      projectId: "golanistim-96d65",
+      authDomain: "golanistim-96d65.firebaseapp.com"
+    };
+
+    let db = null;
+    let expenses = [];
+    let useLocalFallback = false;
+    const COLLECTION_NAME = "expenses";
+    const LOCAL_KEY = "golanistim_expenses_v2";
+
+    // Default today's date
+    function setTodayDate() {
+      const today = new Date().toISOString().split("T")[0];
+      document.getElementById("dateInput").value = today;
+    }
+
+    // Lock / Unlock
+    function unlockApp() {
+      const val = document.getElementById("passcodeInput").value.trim();
+      if (VALID_PASSCODES.includes(val)) {
+        sessionStorage.setItem("golanistim_auth", "1");
+        document.getElementById("lockScreen").classList.add("hidden");
+        document.getElementById("passcodeError").classList.add("hidden");
+        initApp();
+      } else {
+        document.getElementById("passcodeError").classList.remove("hidden");
+      }
+    }
+
+    function lockApp() {
+      sessionStorage.removeItem("golanistim_auth");
+      document.getElementById("passcodeInput").value = "";
+      document.getElementById("lockScreen").classList.remove("hidden");
+    }
+
+    document.getElementById("passcodeInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") unlockApp();
+    });
+
+    if (sessionStorage.getItem("golanistim_auth") === "1") {
+      document.getElementById("lockScreen").classList.add("hidden");
+      initApp();
+    }
+
+    function initApp() {
+      setTodayDate();
+      try {
+        if (!firebase.apps.length) {
+          firebase.initializeApp(firebaseConfig);
+        }
+        db = firebase.firestore();
+        listenToFirestore();
+      } catch (err) {
+        console.warn("Firebase init failed, using localStorage fallback:", err);
+        enableLocalFallback();
+      }
+    }
+
+    function setSyncStatus(connected, label) {
+      const dot = document.getElementById("syncDot");
+      const text = document.getElementById("syncText");
+      dot.className = "inline-block w-2 h-2 rounded-full " + (connected ? "bg-emerald-500" : "bg-amber-400");
+      text.textContent = label;
+    }
+
+    function enableLocalFallback() {
+      useLocalFallback = true;
+      setSyncStatus(false, "מצב מקומי (שמור בדפדפן)");
+      try {
+        expenses = JSON.parse(localStorage.getItem(LOCAL_KEY) || "[]");
+      } catch {
+        expenses = [];
+      }
+      renderExpenses();
+    }
+
+    function listenToFirestore() {
+      db.collection(COLLECTION_NAME)
+        .orderBy("createdAt", "desc")
+        .onSnapshot(
+          (snapshot) => {
+            setSyncStatus(true, "מסונכרן לענן");
+            expenses = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+            localStorage.setItem(LOCAL_KEY, JSON.stringify(expenses));
+            renderExpenses();
+          },
+          (error) => {
+            console.warn("Firestore read error, falling back to local:", error);
+            enableLocalFallback();
+          }
+        );
+    }
+
+    function toggleDonationFields() {
+      const checked = document.getElementById("isDonationToggle").checked;
+      document.getElementById("donationFields").classList.toggle("hidden", !checked);
+    }
+
+    // --- Receipt OCR (Tesseract.js) ---
+    async function handleReceiptUpload(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      const statusBox = document.getElementById("ocrStatusBox");
+      const statusText = document.getElementById("ocrStatusText");
+      const ocrPercent = document.getElementById("ocrPercent");
+      const progressBar = document.getElementById("ocrProgressBar");
+      const previewBox = document.getElementById("receiptPreviewBox");
+      const previewImg = document.getElementById("receiptPreviewImg");
+
+      previewImg.src = URL.createObjectURL(file);
+      previewBox.classList.add("hidden");
+      statusBox.classList.remove("hidden");
+      statusText.textContent = "טוען מנוע סריקה...";
+      ocrPercent.textContent = "0%";
+      progressBar.style.width = "0%";
+
+      try {
+        const result = await Tesseract.recognize(file, "heb+eng", {
+          logger: (m) => {
+            if (m.status === "recognizing text") {
+              const pct = Math.round((m.progress || 0) * 100);
+              statusText.textContent = "סורק טקסט מהקבלה...";
+              ocrPercent.textContent = pct + "%";
+              progressBar.style.width = pct + "%";
+            } else if (m.status === "loading language traineddata") {
+              statusText.textContent = "טוען שפה עברית...";
+            }
+          }
+        });
+
+        const rawText = (result?.data?.text || "").trim();
+        parseReceiptText(rawText);
+
+        statusBox.classList.add("hidden");
+        previewBox.classList.remove("hidden");
+        document.getElementById("ocrResultSummary").textContent = "הקבלה נסרקה ומולאה אוטומטית";
+      } catch (err) {
+        console.error("OCR error:", err);
+        statusBox.classList.add("hidden");
+        previewBox.classList.remove("hidden");
+        document.getElementById("ocrResultSummary").textContent = "לא הצלחתי לסרוק אוטומטית — אפשר למלא ידנית";
+      }
+    }
+
+    function parseReceiptText(text) {
+      if (!text) return;
+
+      // Save OCR snippet in notes
+      const notesEl = document.getElementById("notesInput");
+      const compact = text.split("\n").map(l => l.trim()).filter(Boolean).slice(0, 6).join(" | ");
+      if (compact) {
+        notesEl.value = "סרוק מקבלה: " + compact;
+      }
+
+      // 1. Extract Business Name / Title (first meaningful line)
+      const lines = text.split("\n").map(l => l.trim()).filter(l => l.length >= 2);
+      if (lines.length > 0 && !document.getElementById("titleInput").value) {
+        document.getElementById("titleInput").value = lines[0].slice(0, 40);
+      }
+
+      // 2. Extract Date (DD/MM/YYYY or DD.MM.YY or DD-MM-YYYY)
+      const dateRegex = /(\b\d{1,2})[\/\.\-](\d{1,2})[\/\.\-](\d{2,4}\b)/;
+      const dateMatch = text.match(dateRegex);
+      if (dateMatch) {
+        let day = dateMatch[1].padStart(2, "0");
+        let month = dateMatch[2].padStart(2, "0");
+        let year = dateMatch[3];
+        if (year.length === 2) year = "20" + year;
+        const iso = `${year}-${month}-${day}`;
+        if (!isNaN(Date.parse(iso))) {
+          document.getElementById("dateInput").value = iso;
+        }
+      }
+
+      // 3. Extract Total Amount (look near "סה"כ" / "total" or pick max reasonable price)
+      let foundAmount = null;
+      const totalLineMatch = text.match(/(?:סה["״']?כ|לתשלום|סך\s*הכל|total)[^\d]{0,12}(\d{1,6}(?:[.,]\d{2}))/i);
+      if (totalLineMatch) {
+        foundAmount = parseFloat(totalLineMatch[1].replace(",", "."));
+      } else {
+        const allPrices = [...text.matchAll(/(\d{1,6}[.,]\d{2})/g)]
+          .map(m => parseFloat(m[1].replace(",", ".")))
+          .filter(n => n > 0 && n < 100000);
+        if (allPrices.length > 0) {
+          foundAmount = Math.max(...allPrices);
+        }
+      }
+
+      if (foundAmount !== null && !isNaN(foundAmount)) {
+        document.getElementById("amountInput").value = foundAmount.toFixed(2);
+      }
+    }
+
+    function clearReceipt() {
+      document.getElementById("receiptInput").value = "";
+      document.getElementById("receiptPreviewBox").classList.add("hidden");
+      document.getElementById("ocrStatusBox").classList.add("hidden");
+    }
+
+    // --- Save Expense ---
+    async function saveExpense(e) {
+      e.preventDefault();
+
+      const isDonation = document.getElementById("isDonationToggle").checked;
+      const record = {
+        title: document.getElementById("titleInput").value.trim(),
+        date: document.getElementById("dateInput").value,
+        amount: parseFloat(document.getElementById("amountInput").value) || 0,
+        approvedBy: document.getElementById("approvedBy").value,
+        buyerName: document.getElementById("buyerName").value.trim(),
+        eventDay: document.getElementById("eventDay").value,
+        isDonation: isDonation,
+        donationValue: isDonation ? (parseFloat(document.getElementById("donationValueInput").value) || 0) : 0,
+        donorName: isDonation ? document.getElementById("donorNameInput").value.trim() : "",
+        notes: document.getElementById("notesInput").value.trim(),
+        createdAt: Date.now()
+      };
+
+      if (!useLocalFallback && db) {
+        try {
+          await db.collection(COLLECTION_NAME).add(record);
+        } catch (err) {
+          console.warn("Firestore save failed, saving locally:", err);
+          record.id = "local_" + Date.now();
+          expenses.unshift(record);
+          localStorage.setItem(LOCAL_KEY, JSON.stringify(expenses));
+          renderExpenses();
+        }
+      } else {
+        record.id = "local_" + Date.now();
+        expenses.unshift(record);
+        localStorage.setItem(LOCAL_KEY, JSON.stringify(expenses));
+        renderExpenses();
+      }
+
+      document.getElementById("expenseForm").reset();
+      document.getElementById("donationFields").classList.add("hidden");
+      clearReceipt();
+      setTodayDate();
+    }
+
+    async function deleteExpense(id) {
+      if (!confirm("למחוק את ההוצאה הזו?")) return;
+      if (!useLocalFallback && db && !String(id).startsWith("local_")) {
+        try {
+          await db.collection(COLLECTION_NAME).doc(id).delete();
+          return;
+        } catch (err) {
+          console.warn("Delete failed:", err);
+        }
+      }
+      expenses = expenses.filter(item => item.id !== id);
+      localStorage.setItem(LOCAL_KEY, JSON.stringify(expenses));
+      renderExpenses();
+    }
+
+    // --- Render ---
+    function renderExpenses() {
+      const filter = document.getElementById("dayFilter").value;
+      const listEl = document.getElementById("expensesList");
+
+      let sumOut = 0;
+      let sumDon = 0;
+      expenses.forEach(item => {
+        sumOut += Number(item.amount || 0);
+        sumDon += Number(item.donationValue || 0);
+      });
+
+      document.getElementById("sumOutOfPocket").textContent = "₪" + sumOut.toLocaleString("he-IL", { maximumFractionDigits: 2 });
+      document.getElementById("sumDonations").textContent = "₪" + sumDon.toLocaleString("he-IL", { maximumFractionDigits: 2 });
+      document.getElementById("sumTotalValue").textContent = "₪" + (sumOut + sumDon).toLocaleString("he-IL", { maximumFractionDigits: 2 });
+
+      const filtered = filter === "all" ? expenses : expenses.filter(i => i.eventDay === filter);
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<p class="text-center text-sm text-slate-400 py-6">אין הוצאות להצגה עדיין</p>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(item => `
+        <div class="border border-slate-200 rounded-xl p-3 bg-white">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="font-bold text-sm text-slate-900 truncate">${escapeHtml(item.title || "ללא כותרת")}</div>
+              <div class="flex flex-wrap items-center gap-1.5 mt-1 text-[11px]">
+                <span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">${escapeHtml(item.date || "")}</span>
+                ${item.eventDay ? `<span class="bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full font-medium">${escapeHtml(item.eventDay)}</span>` : ""}
+                ${item.buyerName ? `<span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">קונה: ${escapeHtml(item.buyerName)}</span>` : ""}
+                ${item.approvedBy ? `<span class="bg-amber-50 text-amber-800 px-2 py-0.5 rounded-full">אישר: ${escapeHtml(item.approvedBy)}</span>` : ""}
+                ${item.isDonation ? `<span class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-semibold">תרומה: ₪${Number(item.donationValue || 0).toLocaleString("he-IL")}${item.donorName ? " (" + escapeHtml(item.donorName) + ")" : ""}</span>` : ""}
+              </div>
+            </div>
+            <div class="text-left shrink-0">
+              <div class="font-bold text-sm text-slate-900">₪${Number(item.amount || 0).toLocaleString("he-IL", { maximumFractionDigits: 2 })}</div>
+              <button onclick="deleteExpense('${item.id}')" class="text-[11px] text-red-500 mt-1 hover:underline">מחק</button>
+            </div>
+          </div>
+          ${item.notes ? `<div class="mt-2 text-[11px] text-slate-500 bg-slate-50 p-2 rounded-lg break-words">${escapeHtml(item.notes)}</div>` : ""}
+        </div>
+      `).join("");
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // --- Export CSV (Excel compatible with Hebrew BOM) ---
+    function exportCSV() {
+      const headers = [
+        "תאריך",
+        "תיאור / עסק",
+        "יום",
+        "שם הקונה",
+        "מי אישר",
+        "שולם מהקופה (₪)",
+        "שווי תרומה (₪)",
+        "שם התורם",
+        "הערות"
+      ];
+      const rows = expenses.map(i => [
+        i.date || "",
+        i.title || "",
+        i.eventDay || "",
+        i.buyerName || "",
+        i.approvedBy || "",
+        i.amount ?? 0,
+        i.donationValue ?? 0,
+        i.donorName || "",
+        (i.notes || "").replace(/\r?\n/g, " ")
+      ]);
+
+      const csvContent = "\uFEFF" + [headers, ...rows]
+        .map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(","))
+        .join("\n");
+
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `golanistim-expenses-${new Date().toISOString().split("T")[0]}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+  </script>
+</body>
+</html>
